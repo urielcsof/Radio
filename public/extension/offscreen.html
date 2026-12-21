@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>OndaPulse — Motor de Audio Offscreen</title>
+  </head>
+  <body>
+    <!-- Elemento directo por defecto: sin crossOrigin y jamás conectado a Web Audio -->
+    <audio id="audio-direct" preload="none"></audio>
+
+    <!--
+      Nota de arquitectura v2:
+      Los elementos analizados con Web Audio API (crossOrigin="anonymous") se crean
+      de forma dinámica y separada en offscreen.js para poder descartarlos por completo
+      si el servidor bloquea CORS o entrega silencio sostenido.
+      En esta versión no se incluye hls.js remoto ni empaquetado; ver punto de extensión
+      documentado en offscreen.js para añadir una copia local de hls.js en el futuro.
+    -->
+    <script src="offscreen.js" type="module"></script>
+  </body>
+</html>

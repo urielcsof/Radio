@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OndaPulse — Radio por Internet</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Encabezado compacto con icon.svg -->
+      <header class="top-header">
+        <div class="brand-lockup">
+          <img src="icon.svg" alt="OndaPulse" width="22" height="22" class="brand-icon" />
+          <h1 class="brand-name">OndaPulse</h1>
+        </div>
+        <div class="header-actions">
+          <button
+            type="button"
+            id="btn-viz-style"
+            class="icon-btn"
+            title="Alternar estilo del ecualizador (Barras / Curva)"
+            aria-label="Alternar estilo del ecualizador"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 18v-6" /><path d="M9 18V6" /><path d="M14 18v-9" /><path d="M19 18v-4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="btn-export-favs"
+            class="icon-btn"
+            title="Exportar favoritos en JSON"
+            aria-label="Exportar favoritos en archivo JSON"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="btn-import-favs"
+            class="icon-btn"
+            title="Importar favoritos desde JSON"
+            aria-label="Importar favoritos desde archivo JSON"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </button>
+          <input type="file" id="input-import-file" accept=".json,application/json" hidden />
+        </div>
+      </header>
+
+      <!-- Reproductor principal + Ecualizador Neón -->
+      <section class="player-deck" aria-label="Reproductor de radio">
+        <div class="now-playing-row">
+          <div id="player-avatar-slot" class="player-avatar-slot" aria-hidden="true"></div>
+          <div class="now-playing-info">
+            <div class="now-playing-title-row">
+              <h2 id="player-station-name" class="player-station-name">Selecciona una estación</h2>
+              <button
+                type="button"
+                id="btn-player-fav"
+                class="fav-btn"
+                aria-label="Guardar estación actual en favoritos"
+                aria-pressed="false"
+                title="Favorito (tecla F)"
+                disabled
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+              </button>
+            </div>
+            <p id="player-station-meta" class="player-station-meta">Explora miles de radios gratuitas en vivo</p>
+            <div class="status-line">
+              <span id="player-status-text" class="status-text" role="status" aria-live="polite" aria-atomic="true">Listo</span>
+              <button type="button" id="btn-error-next" class="error-skip-btn" hidden>
+                Siguiente
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="visualizer-wrap">
+          <canvas
+            id="equalizer-canvas"
+            class="equalizer-canvas"
+            width="360"
+            height="56"
+            aria-hidden="true"
+          ></canvas>
+        </div>
+
+        <div class="controls-bar">
+          <div class="transport-group">
+            <button type="button" id="btn-prev" class="ctrl-btn" aria-label="Estación anterior" title="Anterior (←)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="19 20 9 12 19 4 19 20" /><line x1="5" y1="19" x2="5" y2="5" />
+              </svg>
+            </button>
+
+            <button type="button" id="btn-play-pause" class="play-btn" aria-label="Reproducir o pausar" title="Reproducir / Pausar (Espacio)">
+              <svg id="icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="6 3 20 12 6 21 6 3" />
+              </svg>
+              <svg id="icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" hidden aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+            </button>
+
+            <button type="button" id="btn-stop" class="ctrl-btn" aria-label="Detener reproducción" title="Detener">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="2" />
+              </svg>
+            </button>
+
+            <button type="button" id="btn-next" class="ctrl-btn" aria-label="Estación siguiente" title="Siguiente (→)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="5 4 15 12 5 20 5 4" /><line x1="19" y1="5" x2="19" y2="19" />
+              </svg>
+            </button>
+
+            <button type="button" id="btn-shuffle" class="ctrl-btn" aria-label="Radio aleatoria" title="Radio aleatoria">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" />
+                <polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" />
+                <line x1="4" y1="4" x2="9" y2="9" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="volume-group">
+            <button type="button" id="btn-mute" class="ctrl-btn" aria-label="Silenciar o activar sonido" title="Silenciar">
+              <svg id="icon-vol-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              </svg>
+              <svg id="icon-vol-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            </button>
+            <input
+              type="range"
+              id="volume-slider"
+              class="volume-slider"
+              min="0"
+              max="100"
+              value="80"
+              aria-label="Volumen"
+            />
+            <span id="volume-label" class="volume-label">80%</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Navegación por pestañas -->
+      <nav class="tabs-bar" role="tablist" aria-label="Secciones de estaciones">
+        <button type="button" role="tab" class="tab-btn active" data-tab="discover" aria-selected="true">
+          Descubrir
+        </button>
+        <button type="button" role="tab" class="tab-btn" data-tab="mexico" aria-selected="false">
+          México
+        </button>
+        <button type="button" role="tab" class="tab-btn" data-tab="favorites" aria-selected="false">
+          Favoritos <span id="tab-fav-count" class="tab-count">0</span>
+        </button>
+        <button type="button" role="tab" class="tab-btn" data-tab="recents" aria-selected="false">
+          Recientes
+        </button>
+      </nav>
+
+      <!-- Buscador y filtros -->
+      <section class="search-panel" id="search-panel" aria-label="Búsqueda y filtros">
+        <div class="search-row">
+          <div class="search-input-wrap">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              id="search-input"
+              class="search-input"
+              placeholder="Buscar estación por nombre…"
+              autocomplete="off"
+              aria-label="Buscar estación por nombre"
+            />
+          </div>
+          <button
+            type="button"
+            id="btn-toggle-filters"
+            class="filter-toggle-btn"
+            aria-expanded="false"
+            aria-controls="filters-drawer"
+          >
+            Filtros
+          </button>
+        </div>
+
+        <div id="filters-drawer" class="filters-drawer" hidden>
+          <label class="filter-field">
+            <span>País</span>
+            <select id="filter-country" aria-label="Filtrar por país">
+              <option value="">Todos los países</option>
+            </select>
+          </label>
+          <label class="filter-field">
+            <span>Género</span>
+            <select id="filter-tag" aria-label="Filtrar por género o etiqueta">
+              <option value="">Todos los géneros</option>
+            </select>
+          </label>
+          <label class="filter-field">
+            <span>Idioma</span>
+            <select id="filter-language" aria-label="Filtrar por idioma">
+              <option value="">Todos los idiomas</option>
+            </select>
+          </label>
+          <label class="filter-field">
+            <span>Ordenar</span>
+            <select id="filter-order" aria-label="Ordenar resultados">
+              <option value="clickcount">Popularidad</option>
+              <option value="votes">Más votadas</option>
+              <option value="bitrate">Mayor bitrate</option>
+              <option value="name">Nombre (A–Z)</option>
+            </select>
+          </label>
+
+          <label class="http-toggle-row">
+            <input type="checkbox" id="toggle-include-http" />
+            <span>Incluir estaciones sin HTTPS (pueden ser bloqueadas por Chrome)</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Barra contextual secundaria -->
+      <div id="list-subbar" class="list-subbar" hidden>
+        <span id="list-subbar-text" class="list-subbar-text"></span>
+        <button type="button" id="btn-clear-recents" class="link-btn" hidden>
+          Limpiar historial
+        </button>
+      </div>
+
+      <!-- Lista principal de estaciones -->
+      <main id="stations-scroll" class="stations-scroll" aria-label="Lista de estaciones">
+        <ul id="stations-list" class="stations-list" role="list"></ul>
+        <div id="list-sentinel" class="list-sentinel" aria-hidden="true"></div>
+        <div id="list-state" class="list-state" hidden></div>
+      </main>
+
+      <!-- Pie discreto con atajos -->
+      <footer class="shortcuts-footer">
+        <span>Espacio: Play</span>
+        <span aria-hidden="true">·</span>
+        <span>↑↓ Vol</span>
+        <span aria-hidden="true">·</span>
+        <span>←→ Cambiar</span>
+        <span aria-hidden="true">·</span>
+        <span>F: Fav</span>
+      </footer>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>

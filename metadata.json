@@ -1,0 +1,6 @@
+{
+  "name": "OndaPulse — Extensión Chrome de Radio por Internet",
+  "description": "Extensión completa de Chrome (Manifest V3) para descubrir, buscar y escuchar estaciones de radio por internet gratis con ecualizador visual neón y reproducción continua.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

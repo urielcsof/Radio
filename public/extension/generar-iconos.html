@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OndaPulse — Generador local de iconos PNG</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #07080d;
+        --surface: #10131f;
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 32px 20px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        display: flex;
+        justify-content: center;
+      }
+      main {
+        width: 100%;
+        max-width: 680px;
+      }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { margin: 0 0 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        text-align: center;
+      }
+      canvas {
+        display: block;
+        margin: 0 auto 10px;
+        border-radius: 6px;
+      }
+      .label {
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 10px;
+      }
+      button {
+        cursor: pointer;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .btn-primary {
+        background: linear-gradient(110deg, #22d3ee, #a855f7 55%, #a3e635);
+        color: #05070d;
+        padding: 10px 18px;
+      }
+      .btn-secondary {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+        font-size: 12px;
+      }
+      .note {
+        margin-top: 20px;
+        padding: 14px 16px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        font-size: 13px;
+        color: var(--muted);
+      }
+      code { color: #22d3ee; font-family: ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Generador local de iconos PNG — OndaPulse</h1>
+      <p>
+        Dibuja el diseño vectorial de ondas neón en <code>&lt;canvas&gt;</code> sin internet ni herramientas externas y descarga los 4 archivos PNG requeridos por <code>manifest.json</code>.
+      </p>
+
+      <div class="grid" id="preview-grid"></div>
+
+      <button type="button" class="btn-primary" id="btn-download-all">
+        Descargar los 4 iconos PNG
+      </button>
+
+      <div class="note">
+        Guarda los archivos descargados dentro de la subcarpeta <code>icons/</code> de la extensión:
+        <code>icons/icon-16.png</code>, <code>icons/icon-32.png</code>, <code>icons/icon-48.png</code> y <code>icons/icon-128.png</code> antes de cargarla en <code>chrome://extensions</code>.
+      </div>
+    </main>
+
+    <script>
+      const SIZES = [16, 32, 48, 128];
+      const grid = document.getElementById('preview-grid');
+      const canvases = new Map();
+
+      function drawRadioIcon(canvas, size) {
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const s = size / 128;
+        ctx.scale(s, s);
+
+        // Fondo oscuro redondeado
+        const bg = ctx.createLinearGradient(0, 0, 128, 128);
+        bg.addColorStop(0, '#090B12');
+        bg.addColorStop(1, '#131626');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.roundRect(2, 2, 124, 124, 28);
+        ctx.fill();
+
+        // Resplandor radial suave
+        const glow = ctx.createRadialGradient(64, 69, 4, 64, 69, 54);
+        glow.addColorStop(0, 'rgba(34, 211, 238, 0.30)');
+        glow.addColorStop(1, 'rgba(9, 11, 18, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.roundRect(4, 4, 120, 120, 26);
+        ctx.fill();
+
+        // Borde iridiscente
+        const waveGrad = ctx.createLinearGradient(0, 0, 128, 128);
+        waveGrad.addColorStop(0, '#22D3EE');
+        waveGrad.addColorStop(0.55, '#A855F7');
+        waveGrad.addColorStop(1, '#A3E635');
+        ctx.strokeStyle = waveGrad;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(2, 2, 124, 124, 28);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Ondas concéntricas superiores
+        ctx.lineCap = 'round';
+        const arcs = [
+          { r: 26, w: 5.5, color: '#22D3EE' },
+          { r: 38, w: 5.2, color: '#818CF8' },
+          { r: 49, w: 4.8, color: waveGrad },
+        ];
+        for (const a of arcs) {
+          ctx.strokeStyle = a.color;
+          ctx.lineWidth = a.w;
+          ctx.beginPath();
+          ctx.arc(64, 69, a.r, Math.PI, 0, false);
+          ctx.stroke();
+        }
+
+        // Núcleo lima
+        ctx.fillStyle = '#A3E635';
+        ctx.beginPath();
+        ctx.arc(64, 69, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Barras inferiores
+        const bars = [
+          { x: 44, y: 94, h: 14, color: '#22D3EE' },
+          { x: 60.5, y: 87, h: 21, color: '#A855F7' },
+          { x: 77, y: 91, h: 17, color: '#A3E635' },
+        ];
+        for (const b of bars) {
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.roundRect(b.x, b.y, 7, b.h, 3);
+          ctx.fill();
+        }
+      }
+
+      function downloadCanvas(size) {
+        const canvas = canvases.get(size);
+        if (!canvas) return;
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `icon-${size}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      for (const size of SIZES) {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const canvas = document.createElement('canvas');
+        drawRadioIcon(canvas, size);
+        canvases.set(size, canvas);
+
+        const label = document.createElement('div');
+        label.className = 'label';
+        label.textContent = `icon-${size}.png`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-secondary';
+        btn.textContent = 'Descargar';
+        btn.addEventListener('click', () => downloadCanvas(size));
+
+        card.appendChild(canvas);
+        card.appendChild(label);
+        card.appendChild(btn);
+        grid.appendChild(card);
+      }
+
+      document.getElementById('btn-download-all').addEventListener('click', () => {
+        SIZES.forEach((size, idx) => {
+          setTimeout(() => downloadCanvas(size), idx * 180);
+        });
+      });
+    </script>
+  </body>
+</html>
