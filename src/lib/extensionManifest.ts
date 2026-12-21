@@ -54,7 +54,7 @@ export const EXTENSION_FILES: ExtensionFileEntry[] = [
   {
     path: 'js/api.js',
     label: 'js/api.js',
-    role: 'Cliente Radio Browser con espejos de1/de2/nl1/at1, timeout 6 s, stationuuid y url_resolved',
+    role: 'Cliente Radio Browser con espejos de1/de2/fi1/at1, timeout 6 s, stationuuid y url_resolved',
     kind: 'code',
     language: 'javascript',
   },

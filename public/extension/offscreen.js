@@ -131,6 +131,10 @@ function discardAnalyzedElement() {
 
 function resetDirectElement() {
   try {
+    audioDirect.onplaying = null;
+    audioDirect.onwaiting = null;
+    audioDirect.onerror = null;
+    audioDirect.onstalled = null;
     audioDirect.pause();
     audioDirect.removeAttribute('src');
     audioDirect.load();

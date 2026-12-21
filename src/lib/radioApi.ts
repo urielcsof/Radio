@@ -3,7 +3,7 @@ import type { FilterFacets, RadioStation } from '../types/radio';
 export const KNOWN_MIRRORS = [
   'https://de1.api.radio-browser.info',
   'https://de2.api.radio-browser.info',
-  'https://nl1.api.radio-browser.info',
+  'https://fi1.api.radio-browser.info',
   'https://at1.api.radio-browser.info',
 ];
 
@@ -74,7 +74,6 @@ async function fetchMirrorJson<T>(
     try {
       const res = await fetch(url, {
         signal: ctrl.signal,
-        headers: { Accept: 'application/json' },
       });
       window.clearTimeout(timeoutId);
       externalSignal?.removeEventListener('abort', onAbort);

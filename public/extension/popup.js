@@ -128,6 +128,7 @@ let port = null;
 let reqSeq = 0;
 const pendingReplies = new Map();
 let activeSearchController = null;
+let loadRequestToken = 0;
 let searchDebounceTimer = null;
 let visualizer = null;
 let lastAnnouncedStatus = '';
@@ -621,11 +622,14 @@ async function loadActiveTab(reset = true) {
     state.hasMoreRemote = true;
     state.stations = [];
     state.seenUuids = new Set();
+    state.isFetching = false;
     dom.stationsScroll.scrollTop = 0;
     renderLoadingSkeletons();
+  } else if (!state.hasMoreRemote || state.isFetching) {
+    return;
   }
 
-  if (!state.hasMoreRemote || state.isFetching) return;
+  const myToken = ++loadRequestToken;
   state.isFetching = true;
 
   const controller = new AbortController();
@@ -646,7 +650,7 @@ async function loadActiveTab(reset = true) {
       controller.signal
     );
 
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted || myToken !== loadRequestToken) return;
 
     const uniqueNew = deduplicateByUuid(fetched, state.seenUuids);
     state.apiOffset += PAGE_LIMIT;
@@ -667,13 +671,14 @@ async function loadActiveTab(reset = true) {
       });
     }
   } catch (err) {
-    if (err?.name === 'AbortError') return;
+    if (err?.name === 'AbortError' || myToken !== loadRequestToken) return;
     if (reset) {
       renderErrorState(err?.message || 'Error al consultar el catálogo de Radio Browser.');
     }
   } finally {
-    if (activeSearchController === controller) {
+    if (myToken === loadRequestToken) {
       state.isFetching = false;
+      activeSearchController = null;
     }
   }
 }
@@ -840,6 +845,8 @@ function setupInfiniteScroll() {
   const observer = new IntersectionObserver(
     (entries) => {
       if (!entries[0]?.isIntersecting) return;
+      if (!state.initialized || state.stations.length === 0) return;
+
       if (state.renderedCount < state.stations.length) {
         appendNextChunk();
       } else if (
@@ -969,6 +976,14 @@ function init() {
   setupInfiniteScroll();
   setupKeyboardShortcuts();
   connectPort();
+
+  // Respaldo de arranque: si el Service Worker tarda en despertar, iniciar carga sin dejar el popup vacío
+  setTimeout(() => {
+    if (!state.initialized) {
+      state.initialized = true;
+      loadActiveTab(true);
+    }
+  }, 500);
 }
 
 init();

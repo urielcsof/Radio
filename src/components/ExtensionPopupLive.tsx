@@ -91,6 +91,8 @@ export function ExtensionPopupLive({
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const requestTokenRef = useRef(0);
+  const isFetchingRef = useRef(false);
 
   const showToast = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
     setToast({ text, tone });
@@ -119,47 +121,22 @@ export function ExtensionPopupLive({
     }
   };
 
-  const loadTab = useCallback(
+  const fetchRemotePage = useCallback(
     async (reset: boolean, currentOffset = 0) => {
+      if (activeTab !== 'discover' && activeTab !== 'mexico') return;
+      if (!reset && isFetchingRef.current) return;
+
       if (abortRef.current) {
         abortRef.current.abort();
         abortRef.current = null;
       }
 
-      if (activeTab === 'favorites') {
-        const q = debouncedName.trim().toLowerCase();
-        const filtered = favorites.filter(
-          (s) =>
-            !q ||
-            s.name.toLowerCase().includes(q) ||
-            s.tags.toLowerCase().includes(q) ||
-            s.country.toLowerCase().includes(q)
-        );
-        setStations(filtered);
-        setVisibleCount(RENDER_CHUNK);
-        setHasMoreRemote(false);
-        setLoading(false);
-        setErrorMsg(null);
-        radioEngine.setPlaylist(filtered);
-        return;
-      }
-
-      if (activeTab === 'recents') {
-        const q = debouncedName.trim().toLowerCase();
-        const filtered = recents.filter(
-          (s) => !q || s.name.toLowerCase().includes(q) || s.tags.toLowerCase().includes(q)
-        );
-        setStations(filtered);
-        setVisibleCount(RENDER_CHUNK);
-        setHasMoreRemote(false);
-        setLoading(false);
-        setErrorMsg(null);
-        radioEngine.setPlaylist(filtered);
-        return;
-      }
+      const token = ++requestTokenRef.current;
+      isFetchingRef.current = true;
 
       if (reset) {
         setLoading(true);
+        setFetchingMore(false);
         setErrorMsg(null);
         setVisibleCount(RENDER_CHUNK);
         if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -184,7 +161,7 @@ export function ExtensionPopupLive({
           },
           ctrl.signal
         );
-        if (ctrl.signal.aborted) return;
+        if (ctrl.signal.aborted || token !== requestTokenRef.current) return;
 
         if (reset) {
           setStations(fetched);
@@ -206,7 +183,12 @@ export function ExtensionPopupLive({
           setHasMoreRemote(fetched.length >= PAGE_LIMIT);
         }
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (
+          token !== requestTokenRef.current ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
+          return;
+        }
         if (reset) {
           setStations([]);
           setErrorMsg(
@@ -216,28 +198,62 @@ export function ExtensionPopupLive({
           );
         }
       } finally {
-        if (abortRef.current === ctrl) {
+        if (token === requestTokenRef.current) {
+          isFetchingRef.current = false;
           setLoading(false);
           setFetchingMore(false);
         }
       }
     },
-    [
-      activeTab,
-      countrycode,
-      debouncedName,
-      favorites,
-      includeHttp,
-      language,
-      order,
-      recents,
-      tag,
-    ]
+    [activeTab, countrycode, debouncedName, includeHttp, language, order, tag]
   );
 
+  // Carga de pestañas remotas (Descubrir / México) independiente de favoritos y recientes
   useEffect(() => {
-    loadTab(true, 0);
-  }, [loadTab]);
+    if (activeTab === 'discover' || activeTab === 'mexico') {
+      fetchRemotePage(true, 0);
+    }
+    return () => {
+      if (activeTab === 'discover' || activeTab === 'mexico') {
+        requestTokenRef.current += 1;
+        isFetchingRef.current = false;
+        if (abortRef.current) {
+          abortRef.current.abort();
+          abortRef.current = null;
+        }
+      }
+    };
+  }, [activeTab, fetchRemotePage]);
+
+  // Carga instantánea de pestañas locales (Favoritos / Recientes)
+  useEffect(() => {
+    if (activeTab !== 'favorites' && activeTab !== 'recents') return;
+
+    requestTokenRef.current += 1;
+    isFetchingRef.current = false;
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+
+    const q = debouncedName.trim().toLowerCase();
+    const source = activeTab === 'favorites' ? favorites : recents;
+    const filtered = source.filter(
+      (s) =>
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.tags.toLowerCase().includes(q) ||
+        s.country.toLowerCase().includes(q)
+    );
+
+    setStations(filtered);
+    setVisibleCount(RENDER_CHUNK);
+    setHasMoreRemote(false);
+    setLoading(false);
+    setFetchingMore(false);
+    setErrorMsg(null);
+    radioEngine.setPlaylist(filtered);
+  }, [activeTab, debouncedName, favorites, recents]);
 
   // Scroll infinito por bloques de 50
   useEffect(() => {
@@ -248,6 +264,7 @@ export function ExtensionPopupLive({
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries[0]?.isIntersecting) return;
+        if (stations.length === 0) return;
         if (visibleCount < stations.length) {
           setVisibleCount((c) => Math.min(stations.length, c + RENDER_CHUNK));
         } else if (
@@ -256,7 +273,7 @@ export function ExtensionPopupLive({
           !loading &&
           !fetchingMore
         ) {
-          loadTab(false, apiOffset);
+          fetchRemotePage(false, apiOffset);
         }
       },
       { root, rootMargin: '150px' }
@@ -266,9 +283,9 @@ export function ExtensionPopupLive({
   }, [
     activeTab,
     apiOffset,
+    fetchRemotePage,
     fetchingMore,
     hasMoreRemote,
-    loadTab,
     loading,
     stations.length,
     visibleCount,
@@ -857,7 +874,7 @@ export function ExtensionPopupLive({
             <p className="text-[12px] text-slate-400 mt-1">{errorMsg}</p>
             <button
               type="button"
-              onClick={() => loadTab(true, 0)}
+              onClick={() => fetchRemotePage(true, 0)}
               className="mt-3 px-3.5 py-1.5 rounded-md bg-cyan-400/15 text-cyan-300 text-[12px] font-semibold hover:bg-cyan-400/25"
             >
               Reintentar

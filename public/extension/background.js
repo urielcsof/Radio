@@ -23,7 +23,7 @@ const OFFSCREEN_URL = 'offscreen.html';
 const KNOWN_MIRRORS = [
   'https://de1.api.radio-browser.info',
   'https://de2.api.radio-browser.info',
-  'https://nl1.api.radio-browser.info',
+  'https://fi1.api.radio-browser.info',
   'https://at1.api.radio-browser.info',
 ];
 
@@ -271,11 +271,28 @@ async function recordPlayingStation(station) {
 
 async function sendToOffscreen(type, payload = {}) {
   await ensureOffscreenDocument();
-  return chrome.runtime.sendMessage({
-    target: 'offscreen',
-    type,
-    payload,
-  });
+  let lastErr = null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      return await chrome.runtime.sendMessage({
+        target: 'offscreen',
+        type,
+        payload,
+      });
+    } catch (err) {
+      lastErr = err;
+      const msg = String(err?.message || '');
+      if (
+        msg.includes('Receiving end does not exist') ||
+        msg.includes('Could not establish connection')
+      ) {
+        await new Promise((r) => setTimeout(r, 70 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error('El motor de audio offscreen no respondió.');
 }
 
 async function syncSpectrumSubscription() {

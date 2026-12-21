@@ -12,7 +12,7 @@
 export const KNOWN_MIRRORS = [
   'https://de1.api.radio-browser.info',
   'https://de2.api.radio-browser.info',
-  'https://nl1.api.radio-browser.info',
+  'https://fi1.api.radio-browser.info',
   'https://at1.api.radio-browser.info',
 ];
 
@@ -72,10 +72,7 @@ async function fetchMirrorJson(pathAndQuery, externalSignal) {
     }
 
     try {
-      const response = await fetch(url, {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      });
+      const response = await fetch(url, { signal: controller.signal });
       clearTimeout(timeoutId);
       if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
 
